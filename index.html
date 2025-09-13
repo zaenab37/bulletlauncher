@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roblox Client Script</title>
+  <style>
+    body {
+      font-family: Consolas, "Courier New", monospace;
+      background-color: #1e1e1e;
+      color: #d4d4d4;
+      margin: 0;
+      padding: 20px;
+    }
+    pre {
+      background: #1e1e1e;
+      padding: 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    }
+    code {
+      font-size: 14px;
+      line-height: 1.5;
+      display: block;
+    }
+    h1 {
+      color: #61dafb;
+      font-size: 20px;
+      margin-bottom: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Roblox Client Script</h1>
+  <pre><code>
+-- Variables
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local launchBullet = ReplicatedStorage:WaitForChild("LaunchBullet")
+local destroyBullet = ReplicatedStorage:WaitForChild("DestroyBullet")
+local destroyEnemy = ReplicatedStorage:WaitForChild("DestroyEnemy")
+local pingChecker = ReplicatedStorage:WaitForChild("Ping")
+
+local bullet = ReplicatedStorage:WaitForChild("Bullet")
+local player = Players.LocalPlayer
+local canLaunch = true
+
+-- Function
+local function onLaunch()
+    -- Launch jika Player tidak sedang menekan Mouse
+    if player.Character and canLaunch then
+        canLaunch = false
+        spawn(function()
+            wait(1)
+            canLaunch = true
+        end)
+
+        local bulletClone = bullet:Clone()        
+
+        -- Mendapatkan titik tengah Player
+        local playerCFrame = player.Character.PrimaryPart.CFrame
+        local direction = playerCFrame.LookVector
+        bulletClone.Position = playerCFrame.Position + direction * 4
+        bulletClone.Velocity = direction * 100
+
+        local mass = bulletClone:GetMass()
+        bulletClone.VectorForce.Force = Vector3.new(0, 1, 0) * mass * game.Workspace.Gravity
+        bulletClone.Parent = game.Workspace
+
+        local serverBullet = launchBullet:InvokeServer(bulletClone.Position, bulletClone.Velocity)
+        serverBullet.LocalTransparencyModifier = 1
+
+        bulletClone.Touched:Connect(function(other)
+            if other.Name == "Enemy" or other.Name == "Wall" then
+                bulletClone:Destroy()
+                destroyBullet:FireServer(serverBullet)
+                if other.Name == "Enemy" then
+                    destroyEnemy:FireServer(other)
+                    other:Destroy()
+                end
+            end
+        end)
+    end 
+end
+
+-- Event
+pingChecker.OnClientInvoke = function()
+end
+ContextActionService:BindAction("Launch", onLaunch, false, Enum.UserInputType.MouseButton1)
+
+-- fariables
+  </code></pre>
+</body>
+</html>
